@@ -1,0 +1,113 @@
+%% ===== 3. DATASET AND PREPROCESSING (~0.75-1 column) ================
+\section{Dataset and Preprocessing}\label{sec:data}
+
+\subsection{UNSW-NB15}
+UNSW-NB15 was generated with the IXIA PerfectStorm tool in the Cyber
+Range Lab of UNSW Canberra. It mixes real normal activity with synthetic
+attacks in nine categories~\cite{moustafa2015unsw}. We use the official
+partitioned training set (175,341 records) and testing set (82,332
+records). Each has 45 columns: the \feat{id} row index, 3 categorical
+features (\feat{proto}, \feat{service}, \feat{state}), 39 numeric
+features and the two targets \feat{label} and \feat{attack_cat}.
+Addresses, ports and timestamps are already removed in these files.
+
+\subsection{Data Audit}
+Table~\ref{tab:audit} summarises the audit and Table~\ref{tab:classes}
+the class distribution. Attacks form 68.1\% of the training set but only
+55.1\% of the test set. The categories are very unbalanced: \textit{Generic}
+has 40,000 training records and \textit{Worms} only 130. \heldout{}, the
+category we hold out, is the second-largest attack class (19.0\% of
+training, 13.5\% of test).
+
+\begin{table}[t]
+\centering
+\caption{Data audit of the official partitions}
+\label{tab:audit}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.30\columnwidth}rr>{\raggedright\arraybackslash}p{0.36\columnwidth}@{}}
+\toprule
+Check & Train & Test & Action / reason \\
+\midrule
+Missing / $\pm\infty$ values & 0 & 0 & none; median imputer kept as a safeguard \\
+\feat{service} = ``-'' & 94,168 & 47,153 & keep as its own category (no specific service) \\
+Constant columns & 0 & \na & none dropped \\
+Duplicate rows after dropping \feat{id} & 67,601 & 26,387 & drop in train only; test kept intact \\
+Identical features, conflicting \feat{label} & 229 & \na & keep; reported as label noise \\
+Unseen \feat{state} levels in test & \na & 2 & \texttt{ACC}, \texttt{CLO}: encoder ignores unknown levels \\
+Pearson corr.\ of \feat{id} with \feat{label} & 0.727 & \na & drop \feat{id} (rows are ordered by class) \\
+Unique values in \feat{stcpb}, \feat{dtcpb} (non-zero rows) & $>$99\% & \na & drop: random TCP sequence numbers identify a connection \\
+Rows with \feat{is_ftp_login} $\neq$ \feat{ct_ftp_cmd} & 0 & 8 & keep both (redundant, not leaking) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Class distribution (records). Rows in \textbf{bold} are the held-out category.}
+\label{tab:classes}
+\footnotesize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Class & Train & \% & Test & \% \\
+\midrule
+Normal          & 56,000 & 31.94 & 37,000 & 44.94 \\
+Generic         & 40,000 & 22.81 & 18,871 & 22.92 \\
+\textbf{Exploits} & \textbf{33,393} & \textbf{19.04} & \textbf{11,132} & \textbf{13.52} \\
+Fuzzers         & 18,184 & 10.37 &  6,062 &  7.36 \\
+DoS             & 12,264 &  6.99 &  4,089 &  4.97 \\
+Reconnaissance  & 10,491 &  5.98 &  3,496 &  4.25 \\
+Analysis        &  2,000 &  1.14 &    677 &  0.82 \\
+Backdoor        &  1,746 &  1.00 &    583 &  0.71 \\
+Shellcode       &  1,133 &  0.65 &    378 &  0.46 \\
+Worms           &    130 &  0.07 &     44 &  0.05 \\
+\midrule
+Total           & 175,341 & 100 & 82,332 & 100 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Cleaning and Feature Engineering}
+Each decision and its reason:
+\begin{enumerate}
+  \item \textbf{Drop \feat{id}.} It is a row index, and the rows are
+        stored in class blocks (all \textit{Normal} records come first,
+        \textit{Generic} last). Its correlation with \feat{label} is
+        0.727, so a model could learn the file order instead of the
+        traffic.
+  \item \textbf{Drop \feat{stcpb} and \feat{dtcpb}.} These TCP base
+        sequence numbers are chosen at random per connection: over 99\%
+        of their non-zero values are unique, and their correlation with
+        \feat{label} is below 0.005. They identify a single record and
+        describe no behaviour. Continuous measurements with many unique
+        values (\feat{sjit}, \feat{djit}, \feat{dload}) are kept
+        because they do describe behaviour.
+  \item \textbf{Separate the targets.} \feat{label} and
+        \feat{attack_cat} are removed from the inputs, leaving 40
+        features (3 categorical, 37 numeric).
+  \item \textbf{Deduplicate the training set only.} The duplicate check
+        is run after dropping \feat{id}, since with \feat{id} every row
+        is unique. Removing 67,601 duplicates leaves 107,740 training
+        rows. The test set is not deduplicated, so that every group is
+        evaluated on the same 82,332 rows.
+  \item \textbf{Remove the held-out category.} All \heldout{} records
+        are dropped from the training data, leaving 87,896 rows. This
+        set is split 80/20, stratified by label (seed 42), into a fit
+        set (70,316 rows: 41,512 normal, 28,804 attack) and a validation
+        set (17,580 rows: 10,378 normal, 7,202 attack).
+  \item \textbf{Encode and scale.} Numeric features get median
+        imputation and standard scaling. \feat{proto}, \feat{service}
+        and \feat{state} are one-hot encoded with unknown levels
+        ignored. Scaling matters for the autoencoder because its
+        reconstruction loss would otherwise be dominated by heavy-tailed
+        features such as \feat{sbytes} (skewness 45) and
+        \feat{sload} (values up to $6\times10^{9}$).
+  \item \textbf{Fit transformers on training data only.} We fit two
+        separate preprocessors. The decision-tree preprocessor is fit
+        on the 70,316-row fit set (190 encoded columns). The autoencoder
+        preprocessor is fit on its 41,512 normal rows alone (61 encoded
+        columns, since normal traffic uses fewer protocols), so its
+        means, variances and categories come from benign traffic only.
+        Both are then applied, unchanged, to the validation and test
+        sets.
+\end{enumerate}

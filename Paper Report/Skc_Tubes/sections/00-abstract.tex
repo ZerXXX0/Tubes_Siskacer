@@ -1,0 +1,23 @@
+%% ===== ABSTRACT (max ~150 words) =====================================
+\begin{abstract}
+Signature-based intrusion detection misses attacks it has no rule for.
+We test whether an autoencoder trained only on benign traffic detects an
+unseen attack category better than a supervised decision tree on
+UNSW-NB15. All \heldout{} records are removed from training to simulate
+a zero-day attack. After dropping identifier columns and 67,601
+duplicate training rows, the autoencoder learns to reconstruct 41,512
+normal flows and flags flows whose reconstruction error exceeds a
+threshold set on a validation split. On the official 82,332-record test
+set the decision tree reaches an F1-score of 0.893 (FPR 23.6\%, FNR
+3.7\%) and detects 96.1\% of the unseen \heldout{} records. The
+autoencoder reaches 0.828 (FPR 29.0\%, FNR 12.7\%) and detects 91.9\%;
+a stricter threshold lowers its FPR to 10.4\% but its detection rate
+falls to 67.0\%. Both models rely mostly on the source TTL, which partly
+reflects the testbed. In this setting the autoencoder's extra complexity
+does not pay off.
+\end{abstract}
+
+\begin{IEEEkeywords}
+intrusion detection, UNSW-NB15, autoencoder, anomaly detection,
+decision tree, zero-day attacks
+\end{IEEEkeywords}

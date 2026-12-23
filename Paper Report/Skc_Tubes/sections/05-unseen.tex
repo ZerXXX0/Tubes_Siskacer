@@ -1,0 +1,55 @@
+%% ===== 6. UNSEEN-ATTACK TEST (~0.5 column) ==========================
+\section{Unseen-Attack Test}\label{sec:unseen}
+To approximate a zero-day scenario, every \heldout{} record is removed
+from the training data before the train/validation split, so neither
+tuning nor threshold selection sees \heldout{}. Both models are then
+evaluated on the complete official test set, which contains 11,132
+\heldout{} records. Since every model in this study is trained without
+\heldout{}, Table~\ref{tab:unseen} compares the \heldout{} detection
+rate with each model's recall on the attack categories it did see.
+
+\begin{table}[t]
+\centering
+\caption{Unseen-attack test on the test set (held-out: \heldout, 11,132 records)}
+\label{tab:unseen}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Metric (test set) & DT & AE Opt-F1 & AE 95th pct. \\
+\midrule
+\heldout{} detected            & 10,698 & 10,226 & 7,456 \\
+Detection rate, \heldout{}     & \textbf{96.1\%} & 91.9\% & 67.0\% \\
+Recall, seen categories & 96.4\% & 85.9\% & 74.1\% \\
+FPR on Normal                  & 23.6\% & 29.0\% & \textbf{10.4\%} \\
+Overall F1                     & \textbf{0.893} & 0.828 & 0.800 \\
+\midrule
+\heldout{} rate, 4 seeds       & \na & 92.6$\pm$0.8\% & 66.2$\pm$3.2\% \\
+\heldout{} rate at DT's FPR & 96.1\% & 89.2\% & \na \\
+\heldout{} rate, no twin & 95.5\% & 90.5\% & 65.5\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{The tree generalises to \heldout{} as well as to the attacks it
+saw} (96.1\% vs 96.4\%). The autoencoder detects 91.9\% of \heldout{},
+which is more than its recall on seen categories (85.9\%), as an anomaly
+detector should. It still detects fewer than the tree, at a higher FPR.
+Comparing at equal alarm rates leads to the same conclusion: reading the
+autoencoder's test ROC curve at the tree's FPR of 23.6\% (a diagnostic
+only, not used for any choice) gives 89.2\% \heldout{} detection. A
+missed \heldout{} record is by definition classified as \textit{Normal},
+since Task~A has only two classes.
+
+\textbf{Why \heldout{} is easy here.} Its median reconstruction error
+(0.060) is six times that of normal traffic and close to that of
+\textit{DoS} (0.065). In other words, \heldout{} flows look much more like
+other attacks than like normal traffic. Removing the \heldout{} label also
+does not remove every \heldout{} pattern. 1,566 test \heldout{} records
+(14.1\%) have a feature vector identical to an attack of another category
+in the fit set, mostly \textit{Backdoor} (1,383) and \textit{Analysis}
+(677); none are identical to a normal record. The tree detects all of
+these ``twins'', but without them its \heldout{} rate is still 95.5\%
+(last row of Table~\ref{tab:unseen}). The twins therefore explain only a
+small part of the high zero-day rate. They do show that the category
+boundaries in UNSW-NB15 are not sharp.

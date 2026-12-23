@@ -1,0 +1,151 @@
+%% ===== 5. RESULTS (~1.5 columns incl. tables/figures) ===============
+%% G10 does Task A only (autoencoder gives a score, not a class), so the
+%% Task B subsection, tables and figure of the template are removed.
+%% Figures are produced by figures/make_figures.py from the notebook outputs.
+\section{Results}\label{sec:results}
+
+\subsection{Task A: Binary Detection}
+\begin{table*}[t]
+\centering
+\caption{Task A (normal vs.\ attack) on the official test set (82,332 records, \heldout{} unseen in training). Seed 42 unless marked; the 4-seed rows give mean $\pm$ s.d.\ over seeds 42, 1, 2, 3.}
+\label{tab:taskA}
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+Configuration & Acc. & Prec. & Rec. & F1 & FPR & FNR & ROC-AUC & Train time (s) & Size (KB) \\
+\midrule
+Decision Tree, no rebalancing  & \textbf{0.874} & 0.833 & \textbf{0.963} & \textbf{0.893} & 0.236 & \textbf{0.037} & \textbf{0.958} & \textbf{0.69} & \textbf{136.0} \\
+Autoencoder, Opt-F1 threshold  & 0.800 & 0.787 & 0.873 & 0.828 & 0.290 & 0.127 & 0.886 & 15.34 & 151.4 \\
+Autoencoder, benign 95th pct.\ threshold & 0.801 & \textbf{0.895} & 0.723 & 0.800 & \textbf{0.104} & 0.277 & 0.886 & 15.34 & 151.4 \\
+\midrule
+Autoencoder, Opt-F1 (4 seeds)  & 0.794$\pm$0.016 & 0.776$\pm$0.028 & 0.884$\pm$0.021 & 0.826$\pm$0.008 & 0.315$\pm$0.060 & 0.116$\pm$0.021 & 0.883$\pm$0.004 & \na & \na \\
+Autoencoder, 95th pct.\ (4 seeds) & 0.799$\pm$0.008 & 0.896$\pm$0.005 & 0.717$\pm$0.011 & 0.797$\pm$0.009 & 0.102$\pm$0.005 & 0.283$\pm$0.011 & 0.883$\pm$0.004 & \na & \na \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+Table~\ref{tab:taskA} and Fig.~\ref{fig:cmA} show that the decision tree
+beats the autoencoder on every metric except FPR and precision, and those
+two are better only when the autoencoder uses the stricter 95th-percentile
+threshold, which costs it a recall of 0.723. At the Opt-F1 threshold the
+autoencoder makes more errors of both kinds than the tree: 10,731 vs
+8,747 false positives and 5,735 vs 1,667 false negatives. The tree also
+trains about 22$\times$ faster (0.69\,s vs 15.3\,s) and is slightly
+smaller. Inference is fast for both (0.30 vs 0.40\,$\mu$s per record).
+
+Across four seeds the autoencoder's ranking quality is stable (ROC-AUC
+$0.883\pm0.004$), but its Opt-F1 threshold is not: the FPR ranges from
+25.9\% to 40.0\%. No seed reaches the tree's F1. Both models also have a
+much higher FPR on test than on validation (tree 8.3\%$\to$23.6\%,
+autoencoder 18.6\%$\to$29.0\%), which points to a train/test shift in
+normal traffic (Section~\ref{sec:discussion}).
+
+\begin{figure}[t]
+\centering
+\figorbox{cm_taskA.pdf}{Task A confusion matrices}
+\caption{Test-set confusion matrices (counts and row percentages) for the decision tree and the autoencoder at the Opt-F1 threshold.}
+\label{fig:cmA}
+\end{figure}
+
+\subsection{Detection per Attack Category}
+Fig.~\ref{fig:percat} breaks recall down by category. The autoencoder
+detects \textit{Analysis} (100\%), \textit{Generic} (99.4\%) and
+\textit{Backdoor} (96.1\%) best. The median \textit{Generic} flow sends
+2 packets and receives none, which looks nothing like normal traffic: its
+median reconstruction error is 0.65 against 0.010 for \textit{Normal}.
+The autoencoder is worst on \textit{Shellcode} (36.0\%),
+\textit{Reconnaissance} (48.0\%) and \textit{Fuzzers} (60.1\%). The
+tree's weakest categories are \textit{Fuzzers} (82.0\%) and
+\textit{Worms} (93.2\%). With only 44 \textit{Worms} test records, one
+error moves that rate by 2.3 points. Section~\ref{sec:discussion}
+analyses the two worst categories.
+
+\begin{figure}[t]
+\centering
+\figorbox{per_category.pdf}{Detection rate per attack category}
+\caption{Test-set detection rate per attack category; $n$ is the number of test records. Sorted by autoencoder recall. *\,\heldout{} was held out of training (zero-day).}
+\label{fig:percat}
+\end{figure}
+
+\subsection{Top-10 Feature Analysis}
+For the tree we sum the Gini importance of all one-hot columns that come
+from the same original feature (for example, every \feat{proto_*} column
+counts towards \feat{proto}). For the autoencoder we use grouped
+permutation importance~\cite{breiman2001rf}: on 15,000 mixed-validation
+rows, all columns of one original feature are shuffled together and we
+record the mean drop in ROC-AUC over three repeats. Fig.~\ref{fig:features}
+shows the results, and Table~\ref{tab:featmeaning} explains each feature
+in network terms.
+
+\begin{figure}[t]
+\centering
+\figorbox{top10_features.pdf}{Top-10 feature importance}
+\caption{Top-10 features: grouped Gini importance (decision tree) and grouped permutation ROC-AUC drop on validation (autoencoder). Features in bold appear in both lists.}
+\label{fig:features}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Top-10 features in network terms (D = decision tree, A = autoencoder)}
+\label{tab:featmeaning}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcp{0.62\columnwidth}@{}}
+\toprule
+Feature & Top-10 & Meaning \\
+\midrule
+\feat{sttl} & D A & Source-to-destination IP time-to-live; set by the sender's OS or tool and reduced per hop \\
+\feat{ct_state_ttl} & D A & Derived code combining connection state with the ranges of \feat{sttl} and \feat{dttl} \\
+\feat{dmean} & D A & Mean size (bytes) of packets sent by the destination \\
+\feat{sloss} & D A & Source packets retransmitted or dropped \\
+\feat{sbytes} & D & Source-to-destination bytes \\
+\feat{smean} & D & Mean size (bytes) of packets sent by the source \\
+\feat{synack} & D & TCP handshake time from SYN to SYN-ACK \\
+\feat{ct_dst_src_ltm} & D & Connections between the same source and destination in the last 100 connections \\
+\feat{ct_srv_src} & D & Connections with the same service and source address in the last 100 \\
+\feat{ct_srv_dst} & D & Connections with the same service and destination address in the last 100 \\
+\feat{swin} & A & Source TCP window advertisement (255 for most TCP flows, 0 for non-TCP) \\
+\feat{dwin} & A & Destination TCP window advertisement (0 if non-TCP or no reply) \\
+\feat{state} & A & Final connection state (FIN, INT, CON, REQ, RST, \ldots) \\
+\feat{service} & A & Application service (http, dns, smtp, ftp, \ldots, or ``-'') \\
+\feat{spkts} & A & Source-to-destination packet count \\
+\feat{trans_depth} & A & Depth of the HTTP request/response pipeline \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\feat{sttl} dominates both models: it carries 70\% of the tree's
+importance, and shuffling it lowers the autoencoder's ROC-AUC by 0.175,
+twice as much as any other feature. In this data set \feat{sttl}{=}254
+occurs mostly in attacks and \feat{sttl}{=}31 only in normal traffic, so
+part of this signal describes how the testbed was configured rather than
+how attacks behave. Beyond \feat{sttl}, the tree relies on traffic volume,
+handshake timing and connection counts. The autoencoder relies on
+connection properties: window sizes, state, service and HTTP depth.
+
+\textbf{Loss with ten features.} We retrain each model on its own top-10
+features only (Table~\ref{tab:top10}). The tree loses nothing: F1 stays at
+0.893, ROC-AUC even rises slightly, and training is 8$\times$ faster. The
+autoencoder loses clearly: F1 drops from 0.828 to 0.787 and FPR rises from
+29.0\% to 44.4\%. Its 10-feature version also uses a smaller network
+($64\!\to\!32\!\to\!8$), so not all of the drop comes from removing
+features.
+
+\begin{table}[t]
+\centering
+\caption{Performance with all features vs.\ the top-10 features (test set)}
+\label{tab:top10}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Model & Dim. & F1 & AUC & FPR & Expl.\ rec. & Time (s) \\
+\midrule
+DT, all     & 190 & 0.893 & 0.958 & 0.236 & 0.961 & 0.69 \\
+DT, top-10  & 10  & 0.893 & 0.965 & 0.234 & 0.969 & 0.09 \\
+AE, all     & 61  & 0.828 & 0.886 & 0.290 & 0.919 & 15.34 \\
+AE, top-10  & 26  & 0.787 & 0.808 & 0.444 & 0.925 & 11.22 \\
+\bottomrule
+\end{tabular}
+\end{table}

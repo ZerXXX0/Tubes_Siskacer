@@ -1,0 +1,92 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+
+\newcommand{\ph}[1]{\textcolor{red}{[#1]}}
+\newcommand{\groupno}{G10}
+\newcommand{\assignedmodel}{a benign-only autoencoder (AE)}
+\newcommand{\modelshort}{Autoencoder}
+\newcommand{\heldout}{Exploits}
+\newcommand{\na}{--}
+\newcommand{\feat}[1]{\texttt{\detokenize{#1}}}  % feature / column names
+
+
+\newcommand{\figorbox}[2]{
+  \IfFileExists{figures/#1}
+    {\includegraphics[width=\columnwidth]{#1}}
+    {\fbox{\parbox[c][3.2cm][c]{0.92\columnwidth}{\centering\small
+      \textcolor{red}{Placeholder: #2}\\ \texttt{figures/\detokenize{#1}}}}}}
+
+\begin{document}
+
+\title{Benign-Only Autoencoder versus Decision Tree for Zero-Day Exploit Detection on UNSW-NB15\\[2pt]
+\normalsize CII4K3 Final Project -- Group \groupno{} -- \modelshort}
+
+\author{\footnotesize
+\IEEEauthorblockN{\textbf{1\textsuperscript{st}
+{Daffa Rahadya Atmawiguna}}}
+\IEEEauthorblockA{\textit{NIM: {103012300059 }}\\
+\textit{School of Computing, Telkom University}\\
+Bandung, Indonesia\\
+{daffarahadya@student.telkomuniversity.ac.id}}
+
+\and
+\IEEEauthorblockN{\textbf{2\textsuperscript{nd}
+{Muhammad Ghozy Abdurrahman}}}
+\IEEEauthorblockA{\textit{NIM: {103012330264 }}\\
+\textit{School of Computing, Telkom University}\\
+Bandung, Indonesia\\
+{mghozyabdurrahman@student.telkomuniversity.ac.id}}
+
+\and
+\IEEEauthorblockN{\textbf{3\textsuperscript{rd}
+{Irvan Tegar Yunadi}}}
+\IEEEauthorblockA{\textit{NIM: {103012300170}}\\
+\textit{School of Computing, Telkom University}\\
+Bandung, Indonesia\\
+{kangentangsel@student.telkomuniversity.ac.id}}
+
+\and\and
+\IEEEauthorblockN{\textbf{4\textsuperscript{th} 
+{Bimo Anggarekso}}}
+\IEEEauthorblockA{\textit{NIM: {103012300177}}\\
+\textit{School of Computing, Telkom University}\\
+Bandung, Indonesia\\
+{bimoangrks@student.telkomuniversity.ac.id}}
+
+\and
+\IEEEauthorblockN{\textbf{5\textsuperscript{th}
+{Cipto Hadi Dwi Nugroho}}}
+\IEEEauthorblockA{\textit{NIM: {103012330251}}\\
+\textit{School of Computing, Telkom University}\\
+Bandung, Indonesia\\
+\ph{email}}
+}
+
+\maketitle
+
+\input{sections/00-abstract}
+\input{sections/01-introduction}
+\input{sections/02-dataset}
+\input{sections/03-method}
+\input{sections/04-results}
+\input{sections/05-unseen}
+\input{sections/06-discussion}
+\input{sections/07-conclusion}
+\input{sections/08-contribution-ai}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

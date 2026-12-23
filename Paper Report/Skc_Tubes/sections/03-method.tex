@@ -1,0 +1,122 @@
+%% ===== 4. METHOD (~0.75-1 column) ===================================
+\section{Method}\label{sec:method}
+
+\subsection{Models}
+\textbf{Autoencoder.} An autoencoder is trained to reproduce its input
+through a narrow bottleneck~\cite{hinton2006reducing}. Trained only on
+normal flows, it learns to reconstruct normal traffic well, and flows
+that do not fit that pattern should reconstruct poorly. The anomaly
+score of a flow $x$ with $d$ encoded features is its reconstruction
+error
+\begin{equation}
+s(x)=\frac{1}{d}\sum_{j=1}^{d}\bigl(x_j-\hat{x}_j\bigr)^2,\qquad \hat{x}=D(E(x)),
+\end{equation}
+and a flow is labelled an attack when $s(x)\ge\tau$. Our network is a
+symmetric multilayer perceptron $61\!\to\!128\!\to\!64\!\to\!k\!\to\!64\!\to\!128\!\to\!61$,
+where each hidden layer uses batch normalisation, LeakyReLU (slope 0.1)
+and dropout. It is trained with AdamW~\cite{loshchilov2019adamw} (learning
+rate $10^{-3}$, weight decay $10^{-5}$, batch size 512) on the MSE loss,
+for at most 40 epochs. The learning rate is halved after two epochs
+without improvement, and training stops after six. Early stopping and
+model checkpointing use the MSE on the 10,378 normal validation rows.
+The model never sees an attack during weight training.
+
+\textbf{Decision tree (baseline).} A CART decision
+tree~\cite{breiman1984cart} from scikit-learn~\cite{pedregosa2011sklearn}
+is trained on normal and non-\heldout{} attack flows.
+
+\subsection{Hyperparameter Tuning}
+All tuning uses the validation split; the test set is never used for it.
+For the decision tree we compare five settings of depth, minimum leaf
+size and split criterion by validation F1. For the autoencoder we compare
+three variants by validation ROC-AUC of the reconstruction error: a
+compact one ($k{=}16$), a medium one ($k{=}32$) and a denoising
+one~\cite{vincent2008denoising} ($k{=}24$, Gaussian input noise
+$\sigma{=}0.1$, dropout 0.15). This ROC-AUC is computed on the mixed
+validation set, which contains normal flows and non-\heldout{} attacks.
+Labelled attacks therefore influence the choice of architecture, but not
+the weights, and \heldout{} is never seen. Table~\ref{tab:hparams} lists
+the candidates and the selected values.
+
+\begin{table}[t]
+\centering
+\caption{Hyperparameter candidates and validation scores (selected in \textbf{bold})}
+\label{tab:hparams}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llc@{}}
+\toprule
+Model & Setting & Val.\ score \\
+\midrule
+\multirow{5}{*}{DT} & depth 8, leaf 10, gini     & F1 0.888 \\
+                    & depth 12, leaf 10, gini    & F1 0.892 \\
+                    & depth 16, leaf 5, gini     & F1 0.892 \\
+                    & depth 20, leaf 5, entropy  & F1 0.893 \\
+                    & \textbf{unlimited, leaf 20, gini} & \textbf{F1 0.897} \\
+\midrule
+\multirow{3}{*}{AE} & \textbf{compact, $k{=}16$, dropout 0.1} & \textbf{AUC 0.763} \\
+                    & medium, $k{=}32$, dropout 0.1  & AUC 0.758 \\
+                    & denoising, $k{=}24$, $\sigma{=}0.1$, dropout 0.15 & AUC 0.749 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The selected autoencoder has 35,277 parameters and stopped after 38
+epochs. The selected tree has 1,725 nodes.
+
+\subsection{Class-Imbalance and Threshold Strategies}
+The training data hold more normal flows than attacks (41,512 vs 28,804
+in the fit set). For the decision tree we compare (i) no rebalancing,
+(ii) \texttt{class\_weight="balanced"}, and (iii) random undersampling of
+the majority class to 1:1, applied to the fit set only. The autoencoder
+sees no attacks during training, so imbalance there is a matter of where
+to set the threshold $\tau$. We compare two strategies: (a) an
+unsupervised quantile of the normal-validation scores (90th or 95th
+percentile, i.e.\ a target FPR of 10\% or 5\%), and (b) the $\tau$ that
+maximises F1 on the mixed validation set (``Opt-F1'').
+Table~\ref{tab:strategies} shows that the three tree strategies give
+almost the same F1. Weighting and undersampling only trade a lower FNR for
+a higher FPR, so we keep (i). For the autoencoder, Opt-F1 gives the
+highest F1 and becomes our main threshold, $\tau{=}0.0178$. We also
+report the 95th-percentile threshold ($\tau{=}0.0437$) as a low-alarm
+alternative.
+
+\begin{table}[t]
+\centering
+\caption{Imbalance and threshold strategies on the validation set}
+\label{tab:strategies}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Strategy & Prec. & Rec. & F1 & FPR & FNR \\
+\midrule
+DT, no rebalancing        & 0.884 & 0.910 & \textbf{0.897} & 0.083 & 0.090 \\
+DT, balanced weights      & 0.864 & 0.931 & 0.897 & 0.101 & 0.069 \\
+DT, undersampling 1:1     & 0.862 & 0.930 & 0.895 & 0.103 & 0.070 \\
+\midrule
+AE, benign 90th pct.      & 0.777 & 0.501 & 0.609 & 0.100 & 0.499 \\
+AE, benign 95th pct.      & 0.839 & 0.374 & 0.517 & 0.050 & 0.626 \\
+AE, Opt-F1                & 0.698 & 0.620 & \textbf{0.656} & 0.186 & 0.380 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Evaluation Protocol}
+Each final model is run once on the full official test set (82,332
+records, including all 11,132 \heldout{} records). No test result is used
+to choose a model, threshold or seed. With ``attack'' as the positive class,
+\begin{equation}
+\mathrm{FPR}=\frac{FP}{FP+TN},\qquad
+\mathrm{FNR}=\frac{FN}{FN+TP}.
+\end{equation}
+We report accuracy, precision, recall, F1, FPR, FNR and ROC-AUC. The
+zero-day detection rate is the recall on \heldout{} records. Training time
+is the wall-clock time of the final fit. Model size is the size of the
+saved file (\texttt{joblib} for the tree, the PyTorch \texttt{state\_dict}
+for the autoencoder). Experiments ran on the CPU only (AMD Ryzen~5 7500F, 6 cores / 12
+threads, 32\,GB RAM, no GPU) with
+Python 3.13, scikit-learn 1.9, PyTorch~\cite{paszke2019pytorch} 2.15 and
+random seed 42. To check stability, the selected autoencoder is retrained
+with seeds 1, 2 and 3 on the same splits, with each seed's threshold
+recomputed on validation.

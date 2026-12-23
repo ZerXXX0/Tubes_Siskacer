@@ -1,0 +1,33 @@
+%% ===== 1. INTRODUCTION (~0.5 column) ================================
+\section{Introduction}
+Signature-based network intrusion detection systems (NIDS) recognise only
+the attacks they have rules for. Learning-based detectors instead learn
+from labelled traffic, but a supervised classifier still learns only the
+attack categories it was shown. Anomaly detectors take a different
+route: they model normal traffic alone and flag whatever deviates from
+it, so in principle they need no attack examples. That makes them a
+natural candidate for zero-day attacks.
+
+Older benchmarks such as KDD99 contain many redundant records and
+outdated attacks. UNSW-NB15 was released to provide modern normal
+traffic and nine contemporary attack
+categories~\cite{moustafa2015unsw,moustafa2016evaluation}.
+
+We compare an autoencoder~\cite{hinton2006reducing} trained only on
+benign UNSW-NB15 flows with a supervised decision tree
+baseline~\cite{breiman1984cart} on binary detection (Task~A). Following
+the project specification, the \heldout{} category is removed from
+training entirely and used only at test time. Our contributions are:
+\begin{itemize}
+  \item a documented, leak-free audit and cleaning of the official
+        partitions, including two identifier-like columns besides
+        \feat{id} (Section~\ref{sec:data});
+  \item a tuned autoencoder with two threshold strategies, against a
+        decision tree with three imbalance strategies
+        (Section~\ref{sec:method});
+  \item test-set results with per-category, feature and seed-stability
+        analysis (Section~\ref{sec:results});
+  \item a zero-day test on \heldout{}, including how many ``unseen''
+        records have exact twins among other attack categories in
+        training (Section~\ref{sec:unseen}).
+\end{itemize}

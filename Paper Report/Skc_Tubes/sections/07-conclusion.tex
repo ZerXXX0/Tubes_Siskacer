@@ -1,0 +1,16 @@
+%% ===== 8. CONCLUSION (~0.25 column) =================================
+\section{Conclusion}\label{sec:conclusion}
+We compared an autoencoder trained only on benign UNSW-NB15 traffic with
+a supervised decision tree for binary intrusion detection, with
+\heldout{} held out of training as a simulated zero-day attack. Under a
+leak-free protocol, the tree was better on almost every measure: F1 0.893
+vs 0.828, FNR 3.7\% vs 12.7\%, and 96.1\% vs 91.9\% of unseen \heldout{}
+records detected, while training 22$\times$ faster. Rebalancing barely
+changed the tree. For the autoencoder, the choice of threshold mattered
+more than the architecture: it moved the FPR between 10\% and 29\% and
+the zero-day detection rate between 67\% and 92\%. The autoencoder's one
+real advantage, needing no attack labels, did not translate into better
+detection here. Both models depend heavily on the source TTL, a partly
+testbed-specific signal. Future work should test whether the results hold
+without TTL features, and whether a log-scaled input or a threshold
+calibrated per service makes the autoencoder competitive.

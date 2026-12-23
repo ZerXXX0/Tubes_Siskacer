@@ -1,0 +1,116 @@
+%% ===== 7. DISCUSSION (~0.75 column) =================================
+\section{Discussion}\label{sec:discussion}
+
+\subsection{Error Analysis}
+\textbf{The two worst categories.} The autoencoder misses 242 of 378
+\textit{Shellcode} and 1,817 of 3,496 \textit{Reconnaissance} test
+records, and all of them are classified as \textit{Normal}.
+Table~\ref{tab:profile} gives the likely reason: their flows have the same
+median packet count, TCP window and loss as normal flows, and only
+slightly smaller byte counts. Their median reconstruction errors (0.014
+and 0.017) fall below the threshold $\tau{=}0.0178$, so a model of normal
+traffic reconstructs them about as well as normal flows. Few training
+examples cannot be the cause for the autoencoder, since it is trained on
+no attacks at all. The tree, which did see both categories, detects
+97.9\% and 99.6\% of them. Such low-volume attacks are separable with
+labels but hard to tell from normal traffic without them.
+
+\begin{table}[t]
+\centering
+\caption{Median feature values on the test set}
+\label{tab:profile}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Feature & Normal & Shellcode & Recon. & Generic \\
+\midrule
+\feat{spkts} / \feat{dpkts} & 10 / 8 & 10 / 6 & 10 / 6 & 2 / 0 \\
+\feat{sbytes} / \feat{dbytes} & 974 / 354 & 543 / 268 & 564 / 268 & 114 / 0 \\
+\feat{swin} / \feat{dwin} & 255 / 255 & 255 / 255 & 255 / 255 & 0 / 0 \\
+\feat{sloss} & 2 & 2 & 2 & 0 \\
+\feat{dur} (s) & 0.223 & 0.169 & 0.245 & 0.000 \\
+Median AE score & 0.010 & 0.014 & 0.017 & 0.651 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{False positives and false negatives.} For an IDS a false negative
+costs more per event, because an attack passes without any alert. A flood
+of false positives also does harm, though: analysts suffer alert fatigue
+and start ignoring alarms. At the Opt-F1 threshold the autoencoder is
+worse on both counts, and the largest gap is in the costlier error (5,735
+vs 1,667 false negatives). The 95th-percentile threshold cuts false
+positives to 3,830 but raises false negatives to 12,548, so the threshold
+only trades one error for the other. Many false positives are linked to
+TTL. Normal flows with \feat{sttl}{=}254, a value typical of attacks, make
+up 19.2\% of normal training flows but 40.7\% of normal test flows. They
+account for 7,705 of the tree's 8,747 false positives (FPR 51.2\% on them
+vs 4.8\% on other normal flows). The autoencoder's FPR is also higher on
+them (37.7\%) but still 23.0\% elsewhere, so TTL explains only part of its
+errors.
+
+\textbf{Is the autoencoder worth it?} Not in this setting. It is 22$\times$
+slower to train, has a lower F1 and ROC-AUC, detects fewer zero-day
+records, and depends on a threshold that is unstable across seeds. Its
+real advantage is that it needs no labelled attacks. That matters when
+labels are unavailable, but here the tree has labels for eight other
+categories, and they generalise well to \heldout{}.
+
+\subsection{Limitations of the Data Set and of This Study}
+\begin{itemize}
+  \item \textbf{Age and origin.} The traffic was captured in 2015 in a
+        lab, with synthetic attacks from IXIA PerfectStorm. The 67,601
+        duplicate training rows and the dominance of \feat{sttl} are
+        signs of this, and results may not carry over to real networks.
+  \item \textbf{Class sizes.} \textit{Worms} (44 test records) and
+        \textit{Shellcode} (378) are small, so their detection rates are
+        uncertain.
+  \item \textbf{Distribution shift.} The normal traffic differs between
+        the official partitions (see the TTL shift above), which raises
+        the test FPR of both models well above their validation FPR.
+  \item \textbf{Optimistic validation.} 1,287 validation rows (7.3\%)
+        have a twin in the fit set, because deduplication keeps identical
+        features that carry different categories. This affects tuning
+        only, not test numbers.
+  \item \textbf{Imperfect zero-day simulation.} 14.1\% of test
+        \heldout{} records have exact twins in other training categories
+        (Section~\ref{sec:unseen}).
+  \item \textbf{Limited search.} We tried five tree settings, three
+        autoencoder architectures and one feature-scaling scheme. A log
+        transform of heavy-tailed features, or a larger architecture
+        search, might help the autoencoder.
+\end{itemize}
+
+\subsection{Comparison with Other Groups}
+%% TODO [EVAL]: fill the other groups' rows once the class table is shared.
+\begin{table}[t]
+\centering
+\caption{Comparison with the class results (Task A / Task B)}
+\label{tab:class}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Group & Model & F1 (A) & FPR (A) & Macro-F1 (B) \\
+\midrule
+G1  & RF           & \ph{} & \ph{} & \ph{} \\
+G2  & XGBoost      & \ph{} & \ph{} & \ph{} \\
+G3  & LightGBM     & \ph{} & \ph{} & \ph{} \\
+G4  & SVM          & \ph{} & \ph{} & \ph{} \\
+G5  & kNN          & \ph{} & \ph{} & \ph{} \\
+G6  & LogReg       & \ph{} & \ph{} & \ph{} \\
+G7  & MLP          & \ph{} & \ph{} & \ph{} \\
+G8  & 1D-CNN       & \ph{} & \ph{} & \ph{} \\
+G9  & LSTM         & \ph{} & \ph{} & \ph{} \\
+\rowcolor{gray!20}
+G10 & Autoencoder  & 0.828 & 0.290 & \na \\
+\rowcolor{gray!20}
+G10 & DT baseline  & 0.893 & 0.236 & \na \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\ph{TODO once the class table is shared: where the autoencoder ranks, how
+our zero-day rate on \heldout{} (91.9\%) compares with G5, which holds out
+the same category with $k$-NN, and accuracy vs.\ cost.}

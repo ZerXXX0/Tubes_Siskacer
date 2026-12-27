@@ -81,36 +81,3 @@ categories, and they generalise well to \heldout{}.
         transform of heavy-tailed features, or a larger architecture
         search, might help the autoencoder.
 \end{itemize}
-
-\subsection{Comparison with Other Groups}
-%% TODO [EVAL]: fill the other groups' rows once the class table is shared.
-\begin{table}[t]
-\centering
-\caption{Comparison with the class results (Task A / Task B)}
-\label{tab:class}
-\footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}llccc@{}}
-\toprule
-Group & Model & F1 (A) & FPR (A) & Macro-F1 (B) \\
-\midrule
-G1  & RF           & \ph{} & \ph{} & \ph{} \\
-G2  & XGBoost      & \ph{} & \ph{} & \ph{} \\
-G3  & LightGBM     & \ph{} & \ph{} & \ph{} \\
-G4  & SVM          & \ph{} & \ph{} & \ph{} \\
-G5  & kNN          & \ph{} & \ph{} & \ph{} \\
-G6  & LogReg       & \ph{} & \ph{} & \ph{} \\
-G7  & MLP          & \ph{} & \ph{} & \ph{} \\
-G8  & 1D-CNN       & \ph{} & \ph{} & \ph{} \\
-G9  & LSTM         & \ph{} & \ph{} & \ph{} \\
-\rowcolor{gray!20}
-G10 & Autoencoder  & 0.828 & 0.290 & \na \\
-\rowcolor{gray!20}
-G10 & DT baseline  & 0.893 & 0.236 & \na \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\ph{TODO once the class table is shared: where the autoencoder ranks, how
-our zero-day rate on \heldout{} (91.9\%) compares with G5, which holds out
-the same category with $k$-NN, and accuracy vs.\ cost.}
